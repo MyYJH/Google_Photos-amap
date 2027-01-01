@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="Photos AMap Overlay — AMap basemap replacement module for Google Photos" width="100%">
+  <img src="docs/assets/hero-banner.png" alt="Photos AMap Overlay — AMap basemap replacement module for Google Photos" width="100%">
 </p>
 
 # Photos AMap Overlay

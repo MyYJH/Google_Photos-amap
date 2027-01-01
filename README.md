@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/banner.png" alt="相册高德底图替换模块 — Photos AMap Overlay" width="100%">
+  <img src="docs/assets/hero-banner.png" alt="相册高德底图替换模块 — Photos AMap Overlay" width="100%">
 </p>
 
 # 相册高德底图替换模块
