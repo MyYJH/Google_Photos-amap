@@ -172,7 +172,7 @@ public final class SettingsActivity extends Activity {
         sectionTitle(root, "开始使用");
         LinearLayout steps = card();
         step(steps, 1, "在 LSPosed / Vector 中启用模块", "打开模块列表，启用「Google 相册高德地图」。");
-        step(steps, 2, "把作用域设为 Google 相册", "只勾选「Google 相册」（com.google.android.apps.photos）。");
+        step(steps, 2, "作用域已固定为 Google 相册", "模块声明 staticScope，管理器里只允许 Google 相册（com.google.android.apps.photos）作为作用域，无需手动勾选。");
         step(steps, 3, "强行停止 Google 相册，再重新打开", "在系统应用信息里点「强行停止」；或在最近任务中划掉 Google 相册。");
         step(steps, 4, "进入地图页", "Google 相册 → 合集 → 位置 → 你的地图。地图加载后，用原手势平移和缩放。");
         addWithTop(root, steps, 0);
@@ -182,7 +182,7 @@ public final class SettingsActivity extends Activity {
         LinearLayout compat = card();
         bullet(compat, "Google 相册 8.3.0.1035852144", "安装包版本代码 52801743，targetSdk 37");
         bullet(compat, "Android 17（API 37）· Pixel 10 Pro", "当前模块的 Hook 名称来自这台设备上安装的 Google 相册 APK。");
-        bullet(compat, "Vector v2.2 / LSPosed 兼容 API 82", "使用传统 Xposed API；若 Google 相册升级，地图内部类名可能变化。");
+        bullet(compat, "Vector v2.2 / libxposed API 102", "使用现代 libxposed API 与 staticScope 固定作用域；若 Google 相册升级，地图内部类名可能变化。");
         addWithTop(root, compat, 0);
 
         // How it works

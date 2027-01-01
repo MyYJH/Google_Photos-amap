@@ -2,247 +2,285 @@ package io.github.myyjh.photosamap;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.widget.FrameLayout;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
-import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 
-import de.robv.android.xposed.IXposedHookLoadPackage;
-import de.robv.android.xposed.XC_MethodHook;
-import de.robv.android.xposed.XposedBridge;
-import de.robv.android.xposed.XposedHelpers;
-import de.robv.android.xposed.callbacks.XC_LoadPackage;
+import io.github.libxposed.api.XposedInterface;
+import io.github.libxposed.api.XposedModule;
+import io.github.libxposed.api.XposedModuleInterface;
 
 /**
- * Entry point for Google Photos 8.3.0.1035852144 on Android 17.
+ * libxposed API 102 entry point. The module has a static scope (scope.list) containing only
+ * com.google.android.apps.photos, so LSPosed / Vector never lets the user select other apps.
  *
- * The Maps SDK classes bundled with this Photos build are R8-obfuscated. The map object
- * is `bxbk`, its remote IGoogleMapDelegate proxy is `bxby`, MarkerOptions is `bxcl` and
- * Marker is `bxck`. Only the methods that are needed for read-only rendering are hooked.
+ * Google Photos 8.3.0.1035852144 uses R8-obfuscated Maps wrapper classes:
+ *   bxbk = GoogleMap wrapper, bxby = IGoogleMapDelegate proxy,
+ *   bxcl = MarkerOptions, bxck = Marker, bxcf = BitmapDescriptorFactory.
  */
-public final class HookEntry implements IXposedHookLoadPackage {
+public final class HookEntry extends XposedModule {
     private static final String TAG = "PhotosAMap";
     private static final String PKG = "com.google.android.apps.photos";
     private static final long TESTED_VERSION_CODE = 52801743L;
     private static final String OVERLAY_TAG = "photos_amap_overlay_v1";
-    // Do not create a Handler in <clinit>: Vector loads legacy entry classes in framework
-    // processes too, where the app main looper is not available yet.
+
+    // Never create a Handler in <clinit>; module classes can be loaded in framework processes.
     private static volatile Handler mainHandler;
-    private static final boolean[] installed = {false};
-    private static volatile boolean loggedAttach = false;
-    private static volatile boolean loggedDetailAttach = false;
+    private static volatile XposedInterface sXposed;
+    private static volatile boolean loggedAttach;
+    private static volatile boolean loggedDetailAttach;
+    private boolean processEnabled;
+    private boolean hooksInstalled;
 
     private static Handler mainHandler() {
         Handler h = mainHandler;
         if (h == null) {
             synchronized (HookEntry.class) {
                 h = mainHandler;
-                if (h == null) {
-                    mainHandler = h = new Handler(Looper.getMainLooper());
-                }
+                if (h == null) mainHandler = h = new Handler(Looper.getMainLooper());
             }
         }
         return h;
     }
 
     static void log(String message) {
-        XposedBridge.log(TAG + ": " + message);
         try {
-            android.util.Log.i(TAG, message);
+            Log.i(TAG, message);
         } catch (Throwable ignored) {}
+        XposedInterface x = sXposed;
+        if (x != null) {
+            try {
+                x.log(Log.INFO, TAG, message);
+            } catch (Throwable ignored) {}
+        }
     }
 
-    @Override public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lp) {
-        if (!PKG.equals(lp.packageName) || !PKG.equals(lp.processName)) return;
-        if (installed[0]) return;
-        installed[0] = true;
-        try {
+    @Override public void onModuleLoaded(XposedModuleInterface.ModuleLoadedParam param) {
+        sXposed = this;
+        processEnabled = PKG.equals(param.getProcessName());
+        if (processEnabled) {
             log("loaded Google Photos process; targetVersionCode=" + TESTED_VERSION_CODE);
-            final ClassLoader cl = lp.classLoader;
-            final Class<?> bxby = XposedHelpers.findClass("bxby", cl);
-            final Class<?> bxbk = XposedHelpers.findClass("bxbk", cl);
-            final Class<?> bxcl = XposedHelpers.findClass("bxcl", cl);
-            final Class<?> bxck = XposedHelpers.findClass("bxck", cl);
-            final Class<?> bwcy = XposedHelpers.findClass("bwcy", cl);
-            final Class<?> bxcf = XposedHelpers.findClass("bxcf", cl);
-            final Class<?> latLng = XposedHelpers.findClass("com.google.android.gms.maps.model.LatLng", cl);
+        }
+    }
+
+    @Override public void onPackageReady(XposedModuleInterface.PackageReadyParam pkg) {
+        if (!processEnabled || hooksInstalled || !pkg.isFirstPackage()
+                || !PKG.equals(pkg.getPackageName())) return;
+        hooksInstalled = true;
+        installHooks(pkg.getClassLoader());
+    }
+
+    private void installHooks(final ClassLoader cl) {
+        try {
+            final Class<?> bxby = Reflect.findClass("bxby", cl);
+            final Class<?> bxbk = Reflect.findClass("bxbk", cl);
+            final Class<?> bxcl = Reflect.findClass("bxcl", cl);
+            final Class<?> bxck = Reflect.findClass("bxck", cl);
+            final Class<?> bwcy = Reflect.findClass("bwcy", cl);
+            final Class<?> bxcf = Reflect.findClass("bxcf", cl);
+            final Class<?> latLng = Reflect.findClass("com.google.android.gms.maps.model.LatLng", cl);
+            final Class<?> anev = Reflect.findClass("anev", cl);
             log("map classes resolved: bxbk=" + bxbk.getName() + " bxck=" + bxck.getName());
 
-            XposedBridge.hookAllConstructors(bxbk, new XC_MethodHook() {
-                @Override protected void afterHookedMethod(MethodHookParam param) {
-                    try {
-                        if (param.args != null && param.args.length == 1
-                                && param.args[0] != null && bxby.isInstance(param.args[0])) {
-                            MapRegistry.MapState s = MapRegistry.onMap(param.thisObject);
-                            log("GoogleMap wrapper created -> state@" + Integer.toHexString(System.identityHashCode(s)));
-                        }
-                    } catch (Throwable t) {
-                        log("constructor hook: " + t);
-                    }
-                }
-            });
-
-            XposedHelpers.findAndHookMethod(bxbk, "b", bxcl, new XC_MethodHook() {
-                @Override protected void afterHookedMethod(MethodHookParam param) {
-                    try {
-                        Object marker = param.getResult();
-                        Object options = param.args == null || param.args.length == 0 ? null : param.args[0];
-                        if (marker == null || options == null) return;
-                        Object ll = XposedHelpers.getObjectField(options, "a");
-                        if (ll == null) return;
-                        double lat = XposedHelpers.getDoubleField(ll, "a");
-                        double lng = XposedHelpers.getDoubleField(ll, "b");
-                        Object descriptor = XposedHelpers.getObjectField(options, "q");
-                        Bitmap icon = IconUtil.fromDescriptor(descriptor);
-                        MapRegistry.MapState state = MapRegistry.stateFor(param.thisObject);
-                        MapRegistry.addMarker(state, marker, lat, lng, icon);
-                        if (!state.markerLogged) {
-                            state.markerLogged = true;
-                            log("first marker captured; state@" + Integer.toHexString(System.identityHashCode(state)));
-                        }
-                    } catch (Throwable t) {
-                        log("addMarker hook: " + t);
-                    }
-                }
-            });
-
-            XposedHelpers.findAndHookMethod(bxbk, "c", new XC_MethodHook() {
-                @Override protected void afterHookedMethod(MethodHookParam param) {
-                    try {
-                        MapRegistry.clear(MapRegistry.stateFor(param.thisObject));
-                    } catch (Throwable t) {
-                        log("clear hook: " + t);
-                    }
-                }
-            });
-
-            XposedHelpers.findAndHookMethod(bxbk, "m", int.class, int.class, int.class, int.class,
-                    new XC_MethodHook() {
-                        @Override protected void afterHookedMethod(MethodHookParam param) {
-                            try {
-                                MapRegistry.MapState s = MapRegistry.stateFor(param.thisObject);
-                                s.padL = (Integer) param.args[0];
-                                s.padT = (Integer) param.args[1];
-                                s.padR = (Integer) param.args[2];
-                                s.padB = (Integer) param.args[3];
-                                s.touch();
-                            } catch (Throwable ignored) {}
-                        }
-                    });
-
-            XposedHelpers.findAndHookMethod(bxbk, "e", int.class, new XC_MethodHook() {
-                @Override protected void beforeHookedMethod(MethodHookParam param) {
-                    try {
-                        MapRegistry.MapState s = MapRegistry.stateFor(param.thisObject);
-                        int type = (Integer) param.args[0];
-                        if (s.internalNoneCall) return;
-                        if (s.mapType != type) log("map type -> " + type);
-                        s.mapType = type;
-                        s.touch();
-                        if (type != 0) {
-                            // Never let Google load its own basemap under our AMap canvas.
-                            // 0 == GoogleMap.MAP_TYPE_NONE: camera and markers keep working,
-                            // but the SDK displays no Google basemap tiles.
-                            param.args[0] = 0;
-                            if (!s.baseMapSuppressed) {
-                                s.baseMapSuppressed = true;
-                                log("Google basemap suppressed (MAP_TYPE_NONE), requested type=" + type);
+            // marker options → bxbk.b(bxcl) returns bxck (Marker)
+            final Method mAddMarker = Reflect.method(bxbk, "b", bxcl);
+            hook(mAddMarker).intercept(chain -> {
+                Object result = chain.proceed();
+                try {
+                    Object marker = result;
+                    Object options = chain.getArg(0);
+                    if (marker != null && options != null) {
+                        Object ll = Reflect.getObjectField(options, "a");
+                        if (ll != null) {
+                            double lat = Reflect.getDoubleField(ll, "a");
+                            double lng = Reflect.getDoubleField(ll, "b");
+                            Object descriptor = Reflect.getObjectField(options, "q");
+                            Bitmap icon = IconUtil.fromDescriptor(descriptor);
+                            MapRegistry.MapState state = MapRegistry.stateFor(chain.getThisObject());
+                            MapRegistry.addMarker(state, marker, lat, lng, icon);
+                            if (!state.markerLogged) {
+                                state.markerLogged = true;
+                                log("first marker captured; state@"
+                                        + Integer.toHexString(System.identityHashCode(state)));
                             }
                         }
-                    } catch (Throwable ignored) {}
+                    }
+                } catch (Throwable t) {
+                    log("addMarker hook: " + t);
                 }
+                return result;
             });
 
-            XposedHelpers.findAndHookMethod(bxck, "d", new XC_MethodHook() {
-                @Override protected void afterHookedMethod(MethodHookParam param) {
-                    try {
-                        MapRegistry.removeMarker(param.thisObject);
-                    } catch (Throwable ignored) {}
+            final Method mClear = Reflect.method(bxbk, "c");
+            hook(mClear).intercept(chain -> {
+                Object result = chain.proceed();
+                try {
+                    MapRegistry.clear(MapRegistry.stateFor(chain.getThisObject()));
+                } catch (Throwable t) {
+                    log("clear hook: " + t);
                 }
+                return result;
             });
 
-            XposedHelpers.findAndHookMethod(bxck, "f", latLng, new XC_MethodHook() {
-                @Override protected void afterHookedMethod(MethodHookParam param) {
-                    try {
-                        Object ll = param.args[0];
-                        if (ll == null) return;
-                        MapRegistry.moveMarker(param.thisObject,
-                                XposedHelpers.getDoubleField(ll, "a"),
-                                XposedHelpers.getDoubleField(ll, "b"));
-                    } catch (Throwable ignored) {}
-                }
+            final Method mPadding = Reflect.method(bxbk, "m", int.class, int.class, int.class, int.class);
+            hook(mPadding).intercept(chain -> {
+                Object result = chain.proceed();
+                try {
+                    MapRegistry.MapState s = MapRegistry.stateFor(chain.getThisObject());
+                    s.padL = (Integer) chain.getArg(0);
+                    s.padT = (Integer) chain.getArg(1);
+                    s.padR = (Integer) chain.getArg(2);
+                    s.padB = (Integer) chain.getArg(3);
+                    s.touch();
+                } catch (Throwable ignored) {}
+                return result;
             });
 
-            XposedHelpers.findAndHookMethod(bxck, "j", bwcy, new XC_MethodHook() {
-                @Override protected void afterHookedMethod(MethodHookParam param) {
-                    try {
-                        MapRegistry.updateIcon(param.thisObject,
-                                IconUtil.fromDescriptor(param.args[0]));
-                    } catch (Throwable ignored) {}
+            final Method mSetType = Reflect.method(bxbk, "e", int.class);
+            hook(mSetType).intercept(chain -> {
+                try {
+                    Object self = chain.getThisObject();
+                    int type = (Integer) chain.getArg(0);
+                    MapRegistry.MapState s = MapRegistry.stateFor(self);
+                    if (s.internalNoneCall) return chain.proceed();
+                    if (s.mapType != type) log("map type -> " + type);
+                    s.mapType = type;
+                    s.touch();
+                    if (type != 0) {
+                        // Never let Google load its own basemap under our AMap canvas.
+                        // 0 == GoogleMap.MAP_TYPE_NONE: camera and markers keep working,
+                        // but the SDK displays no Google basemap tiles.
+                        if (!s.baseMapSuppressed) {
+                            s.baseMapSuppressed = true;
+                            log("Google basemap suppressed (MAP_TYPE_NONE), requested type=" + type);
+                        }
+                        return chain.proceed(new Object[]{0});
+                    }
+                } catch (Throwable t) {
+                    log("map-type hook: " + t);
                 }
+                return chain.proceed();
+            });
+
+            final Method mRemove = Reflect.method(bxck, "d");
+            hook(mRemove).intercept(chain -> {
+                Object result = chain.proceed();
+                try {
+                    MapRegistry.removeMarker(chain.getThisObject());
+                } catch (Throwable ignored) {}
+                return result;
+            });
+
+            final Method mMove = Reflect.method(bxck, "f", latLng);
+            hook(mMove).intercept(chain -> {
+                Object result = chain.proceed();
+                try {
+                    Object ll = chain.getArg(0);
+                    if (ll != null) {
+                        MapRegistry.moveMarker(chain.getThisObject(),
+                                Reflect.getDoubleField(ll, "a"),
+                                Reflect.getDoubleField(ll, "b"));
+                    }
+                } catch (Throwable ignored) {}
+                return result;
+            });
+
+            final Method mIcon = Reflect.method(bxck, "j", bwcy);
+            hook(mIcon).intercept(chain -> {
+                Object result = chain.proceed();
+                try {
+                    MapRegistry.updateIcon(chain.getThisObject(),
+                            IconUtil.fromDescriptor(chain.getArg(0)));
+                } catch (Throwable ignored) {}
+                return result;
             });
 
             // BitmapDescriptorFactory.fromBitmap(Bitmap): remember the local bitmap under the
             // returned BitmapDescriptor wrapper so our marker redraw can show the real thumbnail.
-            XposedHelpers.findAndHookMethod(bxcf, "P", Bitmap.class, new XC_MethodHook() {
-                @Override protected void afterHookedMethod(MethodHookParam param) {
-                    try {
-                        if (param.args != null && param.args.length == 1
-                                && param.args[0] instanceof Bitmap && param.getResult() != null) {
-                            IconUtil.register(param.getResult(), (Bitmap) param.args[0]);
-                        }
-                    } catch (Throwable ignored) {}
-                }
+            final Method fromBitmap = Reflect.method(bxcf, "P", Bitmap.class);
+            hook(fromBitmap).intercept(chain -> {
+                Object result = chain.proceed();
+                try {
+                    Object arg = chain.getArg(0);
+                    if (arg instanceof Bitmap && result != null) {
+                        IconUtil.register(result, (Bitmap) arg);
+                    }
+                } catch (Throwable ignored) {}
+                return result;
             });
 
-            // The photo details sheet uses the public com.google.android.gms.maps.MapView.
-            // Its obfuscated callback is bxbq.a(bxbk). Wrap that callback so each public
-            // MapView gets the MapState that belongs to it (two pages are pre-created).
+            // Register the MapExplore wrapper as soon as the app's onMapReady callback runs.
+            // Even without this hook addMarker() would lazily create the same state, but this
+            // also covers maps that do not add a marker yet.
             try {
-                final Class<?> gmsMapView = XposedHelpers.findClass("com.google.android.gms.maps.MapView", cl);
-                final Class<?> bxbq = XposedHelpers.findClass("bxbq", cl);
-                XposedHelpers.findAndHookMethod(gmsMapView, "a", bxbq, new XC_MethodHook() {
-                    @Override protected void beforeHookedMethod(MethodHookParam param) {
-                        try {
-                            if (param.args == null || param.args.length != 1) return;
-                            Object callback = param.args[0];
-                            if (callback == null || Proxy.isProxyClass(callback.getClass())) return;
-                            param.args[0] = Proxy.newProxyInstance(bxbq.getClassLoader(),
-                                    new Class<?>[]{bxbq}, new MapViewReadyHandler(param.thisObject, callback));
-                        } catch (Throwable t) {
-                            log("MapView callback wrap: " + t);
-                        }
+                final Method mMapReady = Reflect.method(anev, "bb", bxbk, Bundle.class);
+                hook(mMapReady).intercept(chain -> {
+                    try {
+                        Object map = chain.getArg(0);
+                        if (map != null) MapRegistry.stateFor(map);
+                    } catch (Throwable t) {
+                        log("MapExplore map-ready hook: " + t);
                     }
+                    return chain.proceed();
+                });
+                log("MapExplore map-ready hook installed");
+            } catch (Throwable t) {
+                log("MapExplore map-ready hook failed: " + t);
+            }
+
+            // Photo details uses public com.google.android.gms.maps.MapView. Wrap its
+            // obfuscated callback bxbq.a(bxbk) so each MapView gets its own MapState.
+            try {
+                final Class<?> gmsMapView = Reflect.findClass("com.google.android.gms.maps.MapView", cl);
+                final Class<?> bxbq = Reflect.findClass("bxbq", cl);
+                final Method mGetMapAsync = Reflect.method(gmsMapView, "a", bxbq);
+                hook(mGetMapAsync).intercept(chain -> {
+                    try {
+                        Object callback = chain.getArg(0);
+                        if (callback != null && !Proxy.isProxyClass(callback.getClass())) {
+                            Object wrapped = Proxy.newProxyInstance(bxbq.getClassLoader(),
+                                    new Class<?>[]{bxbq}, new MapViewReadyHandler(chain.getThisObject(), callback));
+                            return chain.proceed(new Object[]{wrapped});
+                        }
+                    } catch (Throwable t) {
+                        log("MapView callback wrap: " + t);
+                    }
+                    return chain.proceed();
                 });
                 log("photo-detail MapView hook installed");
             } catch (Throwable t) {
                 log("photo-detail MapView hook failed: " + t);
             }
 
-            XposedHelpers.findAndHookMethod(Activity.class, "onResume", new XC_MethodHook() {
-                @Override protected void afterHookedMethod(MethodHookParam param) {
-                    try {
-                        Activity a = (Activity) param.thisObject;
-                        scheduleScan(a);
-                    } catch (Throwable t) {
-                        log("onResume hook: " + t);
-                    }
+            final Method onResume = Reflect.method(Activity.class, "onResume");
+            hook(onResume).intercept(chain -> {
+                Object result = chain.proceed();
+                try {
+                    scheduleScan((Activity) chain.getThisObject());
+                } catch (Throwable t) {
+                    log("onResume hook: " + t);
                 }
+                return result;
             });
+
             log("hooks installed");
         } catch (Throwable t) {
-            log("INSTALL FAILED: " + t + "\n" + android.util.Log.getStackTraceString(t));
+            log("INSTALL FAILED: " + t + "\n" + Log.getStackTraceString(t));
         }
     }
 

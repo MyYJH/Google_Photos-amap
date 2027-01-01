@@ -11,7 +11,7 @@
 > [!IMPORTANT]
 > **适配范围：本项目仅针对最新版本的 Google 相册。** 模块的每个新版本都会在发布说明中明确写出该版本适配的 Google 相册版本。
 >
-> **当前版本 v1.0.5 适配：** Google 相册 **8.3.0.1035852144**（versionCode `52801743`）。
+> **当前版本 v1.1.0 适配：** Google 相册 **8.3.0.1035852144**（versionCode `52801743`）。
 
 > 封面和下方模式图是用高德实际瓦片制作的示意图，不是手机截图；图上的圆形标记为装饰性示意。
 
@@ -51,12 +51,6 @@
 
 高德公开栅格瓦片没有独立的地形图源，因此地形模式使用 Esri 全球山体阴影叠加在高德底图上实现地形观感。地形模式左下角会标注 `高德地图 · 地形阴影 © Esri`；当 `server.arcgisonline.com` 无法访问时，会退化显示高德道路底图，不会影响基本使用。
 
-### 照片详情页的位置缩略图
-
-打开带 GPS 的照片并上滑信息面板，照片详情页里原本“正在加载…”的位置地图卡片也会被高德画布覆盖。
-
-该控件是 `com.google.android.gms.maps.MapView`（id 为 `photos_mediadetails_location_map_view`），底层使用 Maps Lite Mode 渲染器。Google 相册会为当前照片和相邻照片预创建多个 MapView；模块会分别绑定每个 MapView 的回调与地图状态，避免显示错位或串图。
-
 ### 其他
 
 - **无需 API Key**：直接请求高德地图瓦片服务，不依赖高德开放平台控制台。
@@ -68,7 +62,8 @@
 
 **环境要求**
 
-- 支持旧版 Xposed API（API 82）的 LSPosed / Vector 框架。已在 **Vector v2.2** 上验证。
+- 支持 **libxposed API 102** 的 LSPosed / Vector 框架。已在 **Vector v2.2** 上验证。
+- **固定作用域**：模块在 `META-INF/xposed/scope.list` 中只声明 `com.google.android.apps.photos`，并设置 `staticScope=true`；LSPosed / Vector 管理器中作用域固定为 Google 相册。
 - 当前仅适配 **Google 相册 8.3.0.1035852144**（versionCode `52801743`）。
 - 建议在 Android 17 / API 37 设备上使用；其他系统版本未经验证。
 
@@ -76,7 +71,7 @@
 
 1. 从 [Releases](https://github.com/MyYJH/Google_Photos-amap/releases/latest) 下载并安装最新 APK。
 2. 打开 **LSPosed / Vector 管理器 → 模块**，启用「Google 相册高德地图」。
-3. 在模块作用域中只勾选 **Google 相册**：`com.google.android.apps.photos`。
+3. 作用域无需手动勾选：模块已通过 `staticScope` 固定为 **Google 相册**：`com.google.android.apps.photos`。
 4. 在系统应用信息中 **强行停止** Google 相册，然后重新打开。
 5. 进入：**合集 → 位置 → 你的地图**。地图加载后即可看到高德底图。
 6. 查看照片详情页时，带位置的照片卡片也会显示高德地图。
@@ -113,7 +108,7 @@ PhotosAMap: photo-detail AMap overlay attached: ...
 
 - **没有 `hooks installed`**：模块未启用、作用域没有勾选 Google 相册，或启用后没有强行停止 Google 相册。
 - **有 `hooks installed`，但没有 `GoogleMap wrapper created`**：当前打开的页面没有创建地图对象，或者 Google 相册版本不是适配版本。
-- **地图页正常、但详情页仍显示原样**：确认使用的是 v1.0.5 或更新版本，并查看是否有 `photo-detail MapView hook installed`。
+- **地图页正常、但详情页仍显示原样**：确认使用的是 v1.1.0 或更新版本，并查看是否有 `photo-detail MapView hook installed`。
 - **地图是浅色底，但瓦片缺失**：首次打开需要逐块下载，等几秒；确认设备能访问 `*.is.autonavi.com`。
 - **地形模式没有山体阴影**：检查设备是否能访问 `server.arcgisonline.com`；不能访问时会显示普通高德道路图。
 - **模块完全没有加载**：请确认 Vector 日志中是否出现 `Failed to load class ...HookEntry`；如出现，开启 LSPosed/Vector 日志并附上异常堆栈。
@@ -121,6 +116,8 @@ PhotosAMap: photo-detail AMap overlay attached: ...
 ## 实现说明
 
 本模块针对精确适配的 Google 相册版本安装 Hook。当前版本的混淆类名和调用关系如下（仅用于说明实现）：
+
+模块使用现代 **libxposed API 102**；`META-INF/xposed/module.prop` 声明 `staticScope=true`，`META-INF/xposed/scope.list` 只包含 Google 相册，因此 LSPosed / Vector 管理器中该模块的作用域是固定的，不能再选其他应用。
 
 ```text
 MapExploreActivity
@@ -183,10 +180,10 @@ GitHub Actions 会自动执行 [`scripts/build-apk.sh`](scripts/build-apk.sh)，
 ```bash
 # 需要 JDK 17 + Android SDK（build-tools 提供 aapt2、d8、zipalign、apksigner）
 bash scripts/build-apk.sh
-# 输出：dist/photos-amap-lsposed-v1.0.5.apk
+# 输出：dist/photos-amap-lsposed-v1.1.0.apk
 ```
 
-构建只依赖 Android SDK 自带工具、JDK 和仓库内的 `libs/xposed-api-82.jar`，不使用 Gradle 联网下载插件。
+构建只依赖 Android SDK 自带工具、JDK 和仓库内的 `libs/libxposed-api-102.jar`，不使用 Gradle 联网下载插件。
 
 **签名说明：** 官方 Release 使用固定的项目签名密钥签名，密钥不在仓库中；GitHub Actions 通过仓库 Secret `SIGNING_KEYSTORE_BASE64` 在构建时解码使用。没有配置该 Secret 时（例如 fork 或本地构建），构建脚本会临时生成一个密钥，产出的 APK 可安装，但签名与官方 Release 不同。
 

@@ -31,22 +31,28 @@ echo "== compile resources =="
 "$BT/aapt2" link -o build/unsigned.apk -I "$ANDROID_JAR" \
   --manifest app/src/main/AndroidManifest.xml --java build/gen \
   --min-sdk-version 26 --target-sdk-version 35 \
-  --version-code 6 --version-name 1.0.5 \
-  --auto-add-overlay -A app/src/main/assets build/res.zip
+  --version-code 7 --version-name 1.1.0 \
+  --auto-add-overlay build/res.zip
 
 echo "== compile Java =="
 find app/src/main/java build/gen -name '*.java' | sort > build/sources.txt
 wc -l build/sources.txt
 javac -encoding UTF-8 -source 17 -target 17 -Xlint:-options \
-  -classpath "$ANDROID_JAR:$ROOT/libs/xposed-api-82.jar" \
+  -classpath "$ANDROID_JAR:$ROOT/libs/libxposed-api-102.jar" \
   -d build/classes @build/sources.txt
 jar cf build/classes.jar -C build/classes .
 
 echo "== dex =="
 "$BT/d8" --release --min-api 26 --lib "$ANDROID_JAR" \
-  --lib "$ROOT/libs/xposed-api-82.jar" --output build/dex build/classes.jar
+  --lib "$ROOT/libs/libxposed-api-102.jar" --output build/dex build/classes.jar
 ls -lh build/dex
 (cd build/dex && zip -qj "$ROOT/build/unsigned.apk" classes.dex)
+
+echo "== package libxposed API 102 module metadata =="
+rm -rf build/apkmeta
+mkdir -p build/apkmeta
+cp -r app/src/main/resources/META-INF build/apkmeta/META-INF
+(cd build/apkmeta && zip -q -r "$ROOT/build/unsigned.apk" META-INF/xposed)
 
 "$BT/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
 
@@ -60,17 +66,16 @@ if [ ! -f "$KS" ]; then
     -keyalg RSA -keysize 2048 -validity 10000 \
     -dname "CN=Photos AMap LSPosed,O=Personal,C=CN" -noprompt >/dev/null 2>&1
 fi
-OUT="dist/photos-amap-lsposed-v1.0.5.apk"
+OUT="dist/photos-amap-lsposed-v1.1.0.apk"
 "$BT/apksigner" sign --ks "$KS" --ks-key-alias photosamap \
   --ks-pass pass:photosamap --key-pass pass:photosamap \
   --out "$OUT" build/aligned.apk
 "$BT/apksigner" verify --verbose --print-certs "$OUT"
 
-echo "== validate Xposed registration =="
-unzip -p "$OUT" assets/xposed_init
-echo
-unzip -p "$OUT" assets/xposed_scope
-echo
-"$BT/aapt2" dump xmltree "$OUT" --file AndroidManifest.xml | grep -E 'xposedmodule|xposeddescription|xposedminversion|package=' | head -8 || true
+echo "== validate libxposed API 102 registration =="
+unzip -p "$OUT" META-INF/xposed/module.prop
+unzip -p "$OUT" META-INF/xposed/scope.list
+unzip -p "$OUT" META-INF/xposed/java_init.list
+unzip -l "$OUT" | grep 'META-INF/xposed' || true
 ls -lh "$OUT"
 sha256sum "$OUT"

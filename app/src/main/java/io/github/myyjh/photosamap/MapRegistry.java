@@ -10,8 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-import de.robv.android.xposed.XposedHelpers;
-
 /** State collected from the obfuscated Google Maps wrapper used by Google Photos 8.3.0. */
 final class MapRegistry {
     private MapRegistry() {}
@@ -80,15 +78,15 @@ final class MapRegistry {
             Object m = map.get();
             if (m == null) return null;
             try {
-                Object cam = XposedHelpers.callMethod(m, "a");
+                Object cam = Reflect.callMethod(m, "a");
                 if (cam == null) return null;
-                Object target = XposedHelpers.getObjectField(cam, "a");
+                Object target = Reflect.getObjectField(cam, "a");
                 if (target == null) return null;
-                double lat = XposedHelpers.getDoubleField(target, "a");
-                double lng = XposedHelpers.getDoubleField(target, "b");
-                float zoom = XposedHelpers.getFloatField(cam, "b");
-                float tilt = XposedHelpers.getFloatField(cam, "c");
-                float bearing = XposedHelpers.getFloatField(cam, "d");
+                double lat = Reflect.getDoubleField(target, "a");
+                double lng = Reflect.getDoubleField(target, "b");
+                float zoom = Reflect.getFloatField(cam, "b");
+                float tilt = Reflect.getFloatField(cam, "c");
+                float bearing = Reflect.getFloatField(cam, "d");
                 CameraPos p = new CameraPos(lat, lng, zoom, tilt, bearing);
                 return p.valid() ? p : null;
             } catch (Throwable ignored) {
@@ -184,7 +182,10 @@ final class MapRegistry {
 
     static MapState stateFor(Object bxbk) {
         MapState s = BY_MAP.get(bxbk);
-        if (s == null) s = onMap(bxbk);
+        if (s == null) {
+            s = onMap(bxbk);
+            HookEntry.log("GoogleMap wrapper captured -> state@" + Integer.toHexString(System.identityHashCode(s)));
+        }
         return s;
     }
 
@@ -222,7 +223,7 @@ final class MapRegistry {
         if (map == null) return false;
         state.internalNoneCall = true;
         try {
-            XposedHelpers.callMethod(map, "e", 0);
+            Reflect.callMethod(map, "e", 0);
             state.baseMapSuppressed = true;
             state.touch();
             return true;
