@@ -15,6 +15,8 @@
 
 > 封面和下方模式图是用高德实际瓦片制作的示意图，不是手机截图；图上的圆形标记为装饰性示意。
 
+如在使用过程中遇到问题请提交至 [Issues](https://github.com/MyYJH/Google_Photos-amap/issues)。
+
 ## 项目简介
 
 这是一个实验性的 **LSPosed / Vector 模块**。它在 Google 相册的地图界面上叠加高德地图瓦片，并重新绘制由 Google 相册提供的照片标记，让原本无法加载的 Google 地图区域改用高德底图显示。
@@ -72,7 +74,7 @@
 
 **步骤**
 
-1. 从 [Releases](https://github.com/MyYJH/google-photos-amap-lsposed/releases/latest) 下载并安装最新 APK。
+1. 从 [Releases](https://github.com/MyYJH/Google_Photos-amap/releases/latest) 下载并安装最新 APK。
 2. 打开 **LSPosed / Vector 管理器 → 模块**，启用「Google 相册高德地图」。
 3. 在模块作用域中只勾选 **Google 相册**：`com.google.android.apps.photos`。
 4. 在系统应用信息中 **强行停止** Google 相册，然后重新打开。

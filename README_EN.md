@@ -15,6 +15,8 @@
 
 > The cover image and the mode preview below are illustrations made from real AMap tiles, not phone screenshots. The circular markers in the artwork are decorative.
 
+If you encounter any problems while using this module, please submit them to [Issues](https://github.com/MyYJH/Google_Photos-amap/issues).
+
 ## Overview
 
 This is an experimental **LSPosed / Vector module**. It overlays AMap tiles on Google Photos' map screens and redraws the photo pins supplied by Photos, so the areas that fail to load with Google's map can be shown on an AMap basemap.
@@ -72,7 +74,7 @@ The control is `com.google.android.gms.maps.MapView` (id `photos_mediadetails_lo
 
 **Steps**
 
-1. Download and install the latest APK from [Releases](https://github.com/MyYJH/google-photos-amap-lsposed/releases/latest).
+1. Download and install the latest APK from [Releases](https://github.com/MyYJH/Google_Photos-amap/releases/latest).
 2. Open **LSPosed / Vector Manager → Modules** and enable **Google 相册高德地图** (the app's launcher name).
 3. Set the module scope to **Photos** only: `com.google.android.apps.photos`.
 4. **Force stop** Google Photos in the system app info, then reopen it.
