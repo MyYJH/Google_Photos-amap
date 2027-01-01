@@ -79,8 +79,7 @@ public final class HookEntry extends XposedModule {
     }
 
     @Override public void onPackageReady(XposedModuleInterface.PackageReadyParam pkg) {
-        if (!processEnabled || hooksInstalled || !pkg.isFirstPackage()
-                || !PKG.equals(pkg.getPackageName())) return;
+        if (!processEnabled || hooksInstalled || !PKG.equals(pkg.getPackageName())) return;
         hooksInstalled = true;
         installHooks(pkg.getClassLoader());
     }

@@ -184,7 +184,7 @@ final class MapRegistry {
         MapState s = BY_MAP.get(bxbk);
         if (s == null) {
             s = onMap(bxbk);
-            HookEntry.log("GoogleMap wrapper captured -> state@" + Integer.toHexString(System.identityHashCode(s)));
+            HookEntry.log("GoogleMap wrapper created -> state@" + Integer.toHexString(System.identityHashCode(s)));
         }
         return s;
     }
