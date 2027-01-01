@@ -4,18 +4,16 @@
 
 # Photos AMap Overlay
 
-**Chinese name: 相册高德底图替换模块** · An LSPosed / Vector AMap basemap replacement module for the latest Google Photos
+**Chinese name: Google 相册高德底图替换模块** · An LSPosed / Vector AMap basemap replacement module for the latest Google Photos
 
 [简体中文](README.md) | **English**
 
 > [!IMPORTANT]
-> **Version support: this project targets only the latest version of Google Photos.** Every new module release will state the Google Photos version it was built for in its release notes. Older Google Photos versions are not supported.
+> **Version support: this project targets only the latest version of Google Photos.** Every new module release will state the Google Photos version it was built for in its release notes.
 >
-> **Current version v1.0.3 is adapted to:** Google Photos **8.3.0.1035852144** (versionCode `52801743`).
+> **Current version v1.0.4 is adapted to:** Google Photos **8.3.0.1035852144** (versionCode `52801743`).
 
 > The cover image and the mode preview below are illustrations made from real AMap tiles, not phone screenshots. The circular markers in the artwork are decorative.
-
-[**Download latest APK**](https://github.com/MyYJH/google-photos-amap-lsposed/releases/latest) · [All releases](https://github.com/MyYJH/google-photos-amap-lsposed/releases)
 
 ## Overview
 
@@ -74,13 +72,13 @@ The control is `com.google.android.gms.maps.MapView` (id `photos_mediadetails_lo
 **Steps**
 
 1. Download and install the latest APK from [Releases](https://github.com/MyYJH/google-photos-amap-lsposed/releases/latest).
-2. Open **LSPosed / Vector Manager → Modules** and enable **相册高德地图** (the app's launcher name).
+2. Open **LSPosed / Vector Manager → Modules** and enable **Google 相册高德地图** (the app's launcher name).
 3. Set the module scope to **Photos** only: `com.google.android.apps.photos`.
 4. **Force stop** Google Photos in the system app info, then reopen it.
 5. Go to **Collections → Places → Your map**. After the map loads, it should show the AMap basemap.
 6. In photo details, the location card for a geotagged photo should also show an AMap map.
 
-> Users who already installed v1.0.1 or newer can update by installing a newer release over the old one; official Releases are signed with the same test key. A source build without the signing key configured generates an ephemeral key and may require uninstalling the previous version before installation.
+> Users who already installed an earlier version of this module can update by installing a newer release over the old one; official Releases are signed with the same test key. A source build without the signing key configured generates an ephemeral key and may require uninstalling the previous version before installation.
 
 ## Troubleshooting
 
@@ -112,7 +110,7 @@ Common cases:
 
 - **No `hooks installed`**: the module is not enabled, Photos is not selected in its scope, or Photos was not force-stopped after enabling.
 - **`hooks installed` appears, but no `GoogleMap wrapper created`**: the screen you opened has not created a map object, or this Photos version is not the adapted version.
-- **The Places map works, but photo details look unchanged**: make sure you are on v1.0.3 or newer and look for `photo-detail MapView hook installed`.
+- **The Places map works, but photo details look unchanged**: make sure you are on v1.0.4 or newer and look for `photo-detail MapView hook installed`.
 - **The light basemap appears with missing tiles**: tiles are downloaded one by one on first use; wait a few seconds and confirm the device can reach `*.is.autonavi.com`.
 - **Terrain mode has no hillshade**: check whether the device can reach `server.arcgisonline.com`; without it, Terrain mode falls back to the ordinary AMap road map.
 - **The module does not load at all**: check the Vector log for `Failed to load class ...HookEntry`. If it appears, enable LSPosed/Vector logging and attach the exception stack trace.
@@ -179,7 +177,7 @@ GitHub Actions runs [`scripts/build-apk.sh`](scripts/build-apk.sh) automatically
 ```bash
 # Requires JDK 17 + Android SDK (build-tools with aapt2, d8, zipalign, apksigner)
 bash scripts/build-apk.sh
-# Output: dist/photos-amap-lsposed-v1.0.3.apk
+# Output: dist/photos-amap-lsposed-v1.0.4.apk
 ```
 
 The build uses only Android SDK tools, the JDK, and the bundled `libs/xposed-api-82.jar`; it does not use Gradle to download plugins.

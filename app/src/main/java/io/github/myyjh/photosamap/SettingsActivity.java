@@ -145,7 +145,7 @@ public final class SettingsActivity extends Activity {
         TextView kicker = text("GOOGLE PHOTOS  ·  MAP OVERLAY", 10f, 0xCCFFFFFF, true);
         kicker.setLetterSpacing(0.16f);
         hero.addView(kicker);
-        TextView title = text("相册 · 高德地图", 26f, Color.WHITE, true);
+        TextView title = text("Google 相册 · 高德地图", 26f, Color.WHITE, true);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tp.topMargin = dp(8);
@@ -171,24 +171,24 @@ public final class SettingsActivity extends Activity {
         // Steps
         sectionTitle(root, "开始使用");
         LinearLayout steps = card();
-        step(steps, 1, "在 LSPosed / Vector 中启用模块", "打开模块列表，启用「相册高德地图」。");
-        step(steps, 2, "把作用域设为 Google 相册", "只勾选「相册」（com.google.android.apps.photos）。");
-        step(steps, 3, "强行停止相册，再重新打开", "在系统应用信息里点「强行停止」；或在最近任务中划掉相册。");
-        step(steps, 4, "进入地图页", "相册 → 合集 → 位置 → 你的地图。地图加载后，用原手势平移和缩放。");
+        step(steps, 1, "在 LSPosed / Vector 中启用模块", "打开模块列表，启用「Google 相册高德地图」。");
+        step(steps, 2, "把作用域设为 Google 相册", "只勾选「Google 相册」（com.google.android.apps.photos）。");
+        step(steps, 3, "强行停止 Google 相册，再重新打开", "在系统应用信息里点「强行停止」；或在最近任务中划掉 Google 相册。");
+        step(steps, 4, "进入地图页", "Google 相册 → 合集 → 位置 → 你的地图。地图加载后，用原手势平移和缩放。");
         addWithTop(root, steps, 0);
 
         // Compatibility
         sectionTitle(root, "本次适配");
         LinearLayout compat = card();
         bullet(compat, "Google 相册 8.3.0.1035852144", "安装包版本代码 52801743，targetSdk 37");
-        bullet(compat, "Android 17（API 37）· Pixel 10 Pro", "当前模块的 Hook 名称来自这台设备上安装的相册 APK。");
-        bullet(compat, "Vector v2.2 / LSPosed 兼容 API 82", "使用传统 Xposed API；若相册升级，地图内部类名可能变化。");
+        bullet(compat, "Android 17（API 37）· Pixel 10 Pro", "当前模块的 Hook 名称来自这台设备上安装的 Google 相册 APK。");
+        bullet(compat, "Vector v2.2 / LSPosed 兼容 API 82", "使用传统 Xposed API；若 Google 相册升级，地图内部类名可能变化。");
         addWithTop(root, compat, 0);
 
         // How it works
         sectionTitle(root, "它是怎么工作的");
         LinearLayout about = card();
-        TextView body = text("模块在相册地图页上叠加一层高德瓦片画布，并读取原地图的相机位置重新绘制照片标记。"
+        TextView body = text("模块在 Google 相册地图页上叠加一层高德瓦片画布，并读取原地图的相机位置重新绘制照片标记。"
                 + "底图来自高德标准道路瓦片，不需要高德开放平台 API Key。", 13.5f, INK, false);
         body.setLineSpacing(0f, 1.25f);
         about.addView(body);

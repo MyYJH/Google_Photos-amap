@@ -31,7 +31,7 @@ echo "== compile resources =="
 "$BT/aapt2" link -o build/unsigned.apk -I "$ANDROID_JAR" \
   --manifest app/src/main/AndroidManifest.xml --java build/gen \
   --min-sdk-version 26 --target-sdk-version 35 \
-  --version-code 4 --version-name 1.0.3 \
+  --version-code 5 --version-name 1.0.4 \
   --auto-add-overlay -A app/src/main/assets build/res.zip
 
 echo "== compile Java =="
@@ -60,7 +60,7 @@ if [ ! -f "$KS" ]; then
     -keyalg RSA -keysize 2048 -validity 10000 \
     -dname "CN=Photos AMap LSPosed,O=Personal,C=CN" -noprompt >/dev/null 2>&1
 fi
-OUT="dist/photos-amap-lsposed-v1.0.3.apk"
+OUT="dist/photos-amap-lsposed-v1.0.4.apk"
 "$BT/apksigner" sign --ks "$KS" --ks-key-alias photosamap \
   --ks-pass pass:photosamap --key-pass pass:photosamap \
   --out "$OUT" build/aligned.apk
