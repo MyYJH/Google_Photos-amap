@@ -1,0 +1,205 @@
+<p align="center">
+  <img src="docs/assets/banner.png" alt="Photos AMap Overlay — AMap basemap replacement module for Google Photos" width="100%">
+</p>
+
+# Photos AMap Overlay
+
+**Chinese name: 相册高德底图替换模块** · An LSPosed / Vector AMap basemap replacement module for the latest Google Photos
+
+[简体中文](README.md) | **English**
+
+> [!IMPORTANT]
+> **Version support: this project targets only the latest version of Google Photos.** Every new module release will state the Google Photos version it was built for in its release notes. Older Google Photos versions are not supported.
+>
+> **Current version v1.0.3 is adapted to:** Google Photos **8.3.0.1035852144** (versionCode `52801743`).
+
+> The cover image and the mode preview below are illustrations made from real AMap tiles, not phone screenshots. The circular markers in the artwork are decorative.
+
+[**Download latest APK**](https://github.com/MyYJH/google-photos-amap-lsposed/releases/latest) · [All releases](https://github.com/MyYJH/google-photos-amap-lsposed/releases)
+
+## Overview
+
+This is an experimental **LSPosed / Vector module**. It overlays AMap tiles on Google Photos' map screens and redraws the photo pins supplied by Photos, so the areas that fail to load with Google's map can be shown on an AMap basemap.
+
+- It does not modify the Google Photos APK, your account, photos, backups, or the app's original network requests.
+- It does not replace Google Play services; it only uses hooks to read the map camera, markers, and map-type state from the original map objects.
+- It needs no AMap Open Platform API key.
+- It supports only the **latest version of Google Photos**. The currently verified version is **8.3.0.1035852144**.
+
+> [!NOTE]
+> This module replaces **map rendering**, not the whole Google Maps SDK with the AMap Android SDK. Google Photos' internal `GoogleMap` / `Marker` objects are an obfuscated private implementation; dropping in AMap's SDK would break many internal APIs. The current approach keeps the original map's camera, gestures, and Photos data callbacks, and replaces only what is actually drawn: the basemap and photo pins. It is a practical compromise that works.
+
+## Features
+
+### Places map page
+
+- An AMap 2x high-resolution road basemap, with a transparent AMap label layer on top showing cities, districts, road names, and POIs.
+- Redraws the photo markers from Photos: ordinary points, the selected photo's thumbnail marker, and the app's photo-cluster behavior remain visible.
+- Converts coordinates from the WGS-84 used by Photos to GCJ-02 for AMap, keeping photo pins aligned with AMap's China map data.
+- Keeps the original gestures: pan, pinch zoom, rotation, and so on. The basemap follows the original camera's target, zoom, and bearing.
+- Automatically follows the default / satellite / terrain switch under **⋯ → Map layers** in Photos.
+
+### Three map modes
+
+![Three map modes: Default, Satellite, and Terrain](docs/assets/modes.jpg)
+
+| Mode | Implementation |
+| --- | --- |
+| **Default** | AMap 2x high-resolution road tiles (without labels) + AMap 1x transparent road/label layer |
+| **Satellite** | AMap satellite imagery + AMap transparent road/label layer |
+| **Terrain** | AMap road basemap + Esri `World_Shaded_Relief` hillshade (50% opacity) + AMap label layer |
+
+AMap's public raster tiles do not include a separate terrain source, so Terrain mode creates the look by layering Esri's global hillshade over AMap's basemap. In Terrain mode the lower-left corner shows `高德地图 · 地形阴影 © Esri` (AMap · terrain shadow © Esri). If `server.arcgisonline.com` is unreachable, the module falls back to the ordinary AMap road map; basic usage is unaffected.
+
+### Location thumbnail on the photo details page
+
+When you open a photo with GPS data and swipe up the info panel, the location map card that would otherwise say "Loading…" on the photo details page is also covered by the AMap canvas.
+
+The control is `com.google.android.gms.maps.MapView` (id `photos_mediadetails_location_map_view`), rendered by Maps Lite Mode. Photos pre-creates several MapViews for the current photo and adjacent photos. The module binds each MapView's callback to its own map state, so the overlays do not show the wrong photo.
+
+### Other details
+
+- **No API key**: requests go directly to AMap's tile services; no AMap Open Platform console project is needed.
+- **Ready after restart**: install, enable the module for the right scope, force-stop Photos, and reopen it. There is no need to clear Photos' data.
+- **No writes to Photos data**: the module only reads map state and draws an overlay on top of the view.
+
+## Installation
+
+**Requirements**
+
+- A LSPosed / Vector framework that supports the legacy Xposed API (API 82). Verified on **Vector v2.2**.
+- Currently adapted only to **Google Photos 8.3.0.1035852144** (versionCode `52801743`).
+- An Android 17 / API 37 device is recommended; other Android versions have not been tested.
+
+**Steps**
+
+1. Download and install the latest APK from [Releases](https://github.com/MyYJH/google-photos-amap-lsposed/releases/latest).
+2. Open **LSPosed / Vector Manager → Modules** and enable **相册高德地图** (the app's launcher name).
+3. Set the module scope to **Photos** only: `com.google.android.apps.photos`.
+4. **Force stop** Google Photos in the system app info, then reopen it.
+5. Go to **Collections → Places → Your map**. After the map loads, it should show the AMap basemap.
+6. In photo details, the location card for a geotagged photo should also show an AMap map.
+
+> Users who already installed v1.0.1 or newer can update by installing a newer release over the old one; official Releases are signed with the same test key. A source build without the signing key configured generates an ephemeral key and may require uninstalling the previous version before installation.
+
+## Troubleshooting
+
+First check that the module was injected into the Photos process:
+
+```powershell
+adb logcat -d -s PhotosAMap:I | Select-Object -Last 120
+```
+
+On the Places map page you should normally see lines such as:
+
+```text
+PhotosAMap: loaded Google Photos process; targetVersionCode=52801743
+PhotosAMap: hooks installed
+PhotosAMap: GoogleMap wrapper created -> state@...
+PhotosAMap: AMap overlay attached: ...
+```
+
+On the photo details page you should also see:
+
+```text
+PhotosAMap: photo-detail MapView hook installed
+PhotosAMap: GoogleMap wrapper created -> state@...
+PhotosAMap: first marker captured; state@...
+PhotosAMap: photo-detail AMap overlay attached: ...
+```
+
+Common cases:
+
+- **No `hooks installed`**: the module is not enabled, Photos is not selected in its scope, or Photos was not force-stopped after enabling.
+- **`hooks installed` appears, but no `GoogleMap wrapper created`**: the screen you opened has not created a map object, or this Photos version is not the adapted version.
+- **The Places map works, but photo details look unchanged**: make sure you are on v1.0.3 or newer and look for `photo-detail MapView hook installed`.
+- **The light basemap appears with missing tiles**: tiles are downloaded one by one on first use; wait a few seconds and confirm the device can reach `*.is.autonavi.com`.
+- **Terrain mode has no hillshade**: check whether the device can reach `server.arcgisonline.com`; without it, Terrain mode falls back to the ordinary AMap road map.
+- **The module does not load at all**: check the Vector log for `Failed to load class ...HookEntry`. If it appears, enable LSPosed/Vector logging and attach the exception stack trace.
+
+## How it works
+
+The module installs its hooks for the exact adapted Google Photos version. The obfuscated class names and call flow for the current version are as follows (shown only to explain the implementation):
+
+```text
+MapExploreActivity
+ └─ MapExploreFragment (anev)
+     ├─ SupportMapFragment → map-ready callback → bxbk (obfuscated GoogleMap wrapper)
+     ├─ bxbk.a()  → CameraPosition
+     ├─ bxbk.b(bxcl) → bxck (add Marker)
+     ├─ bxck.f(LatLng) → update Marker position
+     ├─ bxck.j(bwcy) → update Marker icon
+     ├─ bxck.d() → remove Marker
+     └─ bxbk.c() → clear map
+```
+
+Photo details page:
+
+```text
+LocalPhotosActivity (photo viewer)
+ └─ details RecyclerView
+     ├─ com.google.android.gms.maps.MapView (photos_mediadetails_location_map_view)
+     │   └─ com.google.maps.api.android.lib6.lite.m (Maps Lite Mode renderer)
+     └─ location card, "Open in Maps"
+
+MapView.a(bxbq) → wrap the bxbq callback → capture bxbk
+→ bind the matching MapState to that MapView → add the AMap overlay canvas
+```
+
+`MapOverlay` draws a transparent overlay above Google's renderer, reads the camera from `bxbk.a()`, converts coordinates locally, and requests AMap tiles. It does not consume touch events; they continue to the original Google map. The app's own photo grid, marker-click, and data-loading logic therefore keep working.
+
+Main source files:
+
+| File | Purpose |
+| --- | --- |
+| `HookEntry.java` | Xposed entry point; finds obfuscated classes, installs hooks, binds MapViews |
+| `MapOverlay.java` | Downloads, caches, and draws AMap tiles, labels, and terrain shading; draws photo pins |
+| `MapRegistry.java` | Stores camera, marker, and MapView binding state keyed by `bxbk` / `bxck` objects |
+| `Geo.java` | WGS-84 → GCJ-02 coordinate conversion |
+| `IconUtil.java` | Captures the original marker icons |
+| `SettingsActivity.java` | In-app installation notes page |
+
+## Known limitations
+
+- **Only the latest Google Photos is supported**: currently only the obfuscated names and layout of **8.3.0.1035852144** are adapted. After a Photos update, a new module release may be needed.
+- **This is a basemap overlay, not a full AMap Android SDK replacement.** The original map control still handles the camera, gestures, and Photos data callbacks underneath.
+- Photo-marker taps are still hit-tested by the underlying Google map. After GCJ-02 correction, a tap may land slightly away from the visual pin; selecting the photo from the list is a reliable alternative.
+- AMap tiles are used up to zoom level 18; zooming in further upscales level-18 tiles, which may look soft.
+- Default-mode labels come from AMap's 1x transparent road tiles (its 2x tiles have no text). They are upscaled on the canvas, so they are readable but less sharp than native 2x text.
+- Terrain shading comes from Esri, not AMap's own terrain data, and requires access to `server.arcgisonline.com`.
+- Route planning and place search are outside the scope of this module.
+- AMap's standard road basemap has limited overseas coverage, including Hong Kong, Macau, and Taiwan.
+- Verified only on Android 17; other Android versions have not been tested.
+- This project is not affiliated with Google, AMap, or Esri and is not an official product of any of them.
+
+## Building from source
+
+GitHub Actions runs [`scripts/build-apk.sh`](scripts/build-apk.sh) automatically and uploads the APK as an artifact.
+
+```bash
+# Requires JDK 17 + Android SDK (build-tools with aapt2, d8, zipalign, apksigner)
+bash scripts/build-apk.sh
+# Output: dist/photos-amap-lsposed-v1.0.3.apk
+```
+
+The build uses only Android SDK tools, the JDK, and the bundled `libs/xposed-api-82.jar`; it does not use Gradle to download plugins.
+
+**Signing:** official Releases are signed with a fixed project signing key that is not stored in the repository. GitHub Actions decodes it from the repository secret `SIGNING_KEYSTORE_BASE64` during the build. When that secret is not configured (for example in a fork or local build), the build script generates an ephemeral key. The resulting APK is installable, but its signature differs from official Releases.
+
+## Network requests and notices
+
+- AMap basemap, label, and satellite tiles are requested from `*.is.autonavi.com` and `*.autonavi.com`; Terrain mode also requests `server.arcgisonline.com`. These requests reveal the approximate map area currently being viewed.
+- Photos, account data, and backups continue to be handled by Google Photos. This module does not collect, upload, or store that data.
+- This module is not an official Google or AMap product. Google, Google Photos, AMap, and Esri names and trademarks belong to their respective owners.
+- When using AMap tiles, Esri services, and this project, you are responsible for complying with the relevant terms of service and local laws.
+
+## Acknowledgements
+
+- [GCJFIX](https://github.com/chnzzy/GCJFIX): its approach to aligning Google Photos WGS-84 photo coordinates with mainland-China map coordinates was a useful reference.
+- [reseam-photos-patches](https://github.com/onec526/reseam-photos-patches): its Google Photos maps-compatibility work helped clarify the overlay approach.
+- Thanks to the authors and contributors of LSPosed, Vector, Android, and the map-data services used here.
+
+## Tested device
+
+- **Tested model:** Google Pixel 10 Pro
+- **Android build number:** `CP4A.261105.040.A1`

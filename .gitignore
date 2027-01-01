@@ -1,0 +1,20 @@
+# Build output
+build/
+dist/
+*.apk
+*.idsig
+
+# Local toolchain and research scratch
+toolchain/
+research/
+analysis-input/
+analysis-output/
+tools/
+
+# Signing material must never be committed
+signing/
+*.p12
+*.jks
+*.keystore
+*.b64
+local.properties
