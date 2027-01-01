@@ -189,10 +189,11 @@ public final class SettingsActivity extends Activity {
         sectionTitle(root, "它是怎么工作的");
         LinearLayout about = card();
         TextView body = text("模块在 Google 相册地图页上叠加一层高德瓦片画布，并读取原地图的相机位置重新绘制照片标记。"
-                + "底图来自高德标准道路瓦片，不需要高德开放平台 API Key。", 13.5f, INK, false);
+                + "底图来自高德标准道路瓦片，不需要高德开放平台 API Key。"
+                + "接管后会把底层 GoogleMap 切到 MAP_TYPE_NONE，避免继续加载 Google 底图瓦片。", 13.5f, INK, false);
         body.setLineSpacing(0f, 1.25f);
         about.addView(body);
-        TextView note = text("照片经纬度会从 WGS-84 转换为 GCJ-02，以与高德底图对齐。Google 相册的照片、账号、备份和网络请求没有被修改。",
+        TextView note = text("照片经纬度会从 WGS-84 转换为 GCJ-02，以与高德底图对齐。Google 相册的照片、账号和备份仍由原应用处理。",
                 12.5f, MUTED, false);
         LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -207,6 +208,7 @@ public final class SettingsActivity extends Activity {
                 "Google 相册的地图接口经过混淆，直接替换 SDK 不可行。本模块保留原地图控件负责手势与相机，只重绘底图和照片点。");
         bullet(limits, "点击照片标记仍可能命中原来的 Google 标记", "如发现点击位置不准，可先用列表浏览照片；这一点会在后续版本改进。");
         bullet(limits, "需要联网加载高德瓦片", "首次打开会逐块下载；网络慢时先显示浅色底和照片点，图块随后补齐。");
+        bullet(limits, "省流量只停止 Google 底图瓦片", "Google 相册用于照片、标记和账号的数据请求仍会联网，并非完全离线。");
         addWithTop(root, limits, 0);
 
         TextView foot = text("本模块不是 Google 或高德官方产品。仅供个人设备上的兼容性实验使用。", 11.5f, 0xFF8993A5, false);

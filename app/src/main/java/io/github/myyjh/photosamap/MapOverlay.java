@@ -195,6 +195,15 @@ final class MapOverlay extends View {
             lastCam = cam;
             dirty = true;
         }
+        if (cam != null && !s.baseMapSuppressed) {
+            // Some map surfaces (notably the photo-details MapView) never call
+            // setMapType themselves. Disable their unused Google basemap once the
+            // camera is ready; our AMap canvas is already painting on top.
+            if (MapRegistry.disableGoogleBase(s)) {
+                HookEntry.log("Google basemap suppressed (MAP_TYPE_NONE) for idle map state@"
+                        + Integer.toHexString(System.identityHashCode(s)));
+            }
+        }
         if (dirty) {
             s.touch();
             lastTouchAt = SystemClock.uptimeMillis();

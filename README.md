@@ -11,7 +11,7 @@
 > [!IMPORTANT]
 > **适配范围：本项目仅针对最新版本的 Google 相册。** 模块的每个新版本都会在发布说明中明确写出该版本适配的 Google 相册版本。
 >
-> **当前版本 v1.0.4 适配：** Google 相册 **8.3.0.1035852144**（versionCode `52801743`）。
+> **当前版本 v1.0.5 适配：** Google 相册 **8.3.0.1035852144**（versionCode `52801743`）。
 
 > 封面和下方模式图是用高德实际瓦片制作的示意图，不是手机截图；图上的圆形标记为装饰性示意。
 
@@ -19,7 +19,7 @@
 
 这是一个实验性的 **LSPosed / Vector 模块**。它在 Google 相册的地图界面上叠加高德地图瓦片，并重新绘制由 Google 相册提供的照片标记，让原本无法加载的 Google 地图区域改用高德底图显示。
 
-- 不修改 Google 相册 APK、账号、照片、备份或原有网络请求。
+- 不修改 Google 相册 APK、账号、照片或备份。
 - 不替换 Play Services；只是通过 Hook 读取原地图的相机、标记和模式状态。
 - 不需要高德开放平台 API Key。
 - 仅适配 **Google 相册最新版本**；当前验证版本为 **8.3.0.1035852144**。
@@ -58,6 +58,7 @@
 ### 其他
 
 - **无需 API Key**：直接请求高德地图瓦片服务，不依赖高德开放平台控制台。
+- **节省底图流量**：接管地图后，底层 GoogleMap 会被切到 `MAP_TYPE_NONE`，让 Google 不再加载底图瓦片；相机、手势、照片标记和 Google 相册自身的数据请求仍继续工作。
 - **启动后即可使用**：安装、启用作用域并强行停止 Google 相册后生效；无需清除 Google 相册数据。
 - **不写入 Google 相册数据**：模块只读地图状态并在视图上叠加绘制。
 
@@ -110,7 +111,7 @@ PhotosAMap: photo-detail AMap overlay attached: ...
 
 - **没有 `hooks installed`**：模块未启用、作用域没有勾选 Google 相册，或启用后没有强行停止 Google 相册。
 - **有 `hooks installed`，但没有 `GoogleMap wrapper created`**：当前打开的页面没有创建地图对象，或者 Google 相册版本不是适配版本。
-- **地图页正常、但详情页仍显示原样**：确认使用的是 v1.0.4 或更新版本，并查看是否有 `photo-detail MapView hook installed`。
+- **地图页正常、但详情页仍显示原样**：确认使用的是 v1.0.5 或更新版本，并查看是否有 `photo-detail MapView hook installed`。
 - **地图是浅色底，但瓦片缺失**：首次打开需要逐块下载，等几秒；确认设备能访问 `*.is.autonavi.com`。
 - **地形模式没有山体阴影**：检查设备是否能访问 `server.arcgisonline.com`；不能访问时会显示普通高德道路图。
 - **模块完全没有加载**：请确认 Vector 日志中是否出现 `Failed to load class ...HookEntry`；如出现，开启 LSPosed/Vector 日志并附上异常堆栈。
@@ -146,6 +147,8 @@ MapView.a(bxbq) → 包装 bxbq 回调 → 捕获 bxbk
 
 `MapOverlay` 在 Google 的渲染器上方绘制一块透明覆盖层，读取 `bxbk.a()` 的相机信息，在本地换算坐标并请求高德瓦片。触摸事件不消费，继续交给原 Google 地图处理；因此 Google 相册自身的照片网格、标记点击和数据加载逻辑不受影响。
 
+为了让地图被高德接管后不再继续请求 Google 底图瓦片，模块会把 `bxbk.e(...)` 的“地图类型”调用改写成 `0`（`GoogleMap.MAP_TYPE_NONE`），并对没有主动调用 `e(int)` 的 MapView（例如照片详情页）在相机就绪后补设一次 `MAP_TYPE_NONE`。相机、手势、标记和相机事件仍由原 `GoogleMap` 对象处理。
+
 主要源文件：
 
 | 文件 | 作用 |
@@ -161,6 +164,7 @@ MapView.a(bxbq) → 包装 bxbq 回调 → 捕获 bxbk
 
 - **仅支持最新版 Google 相册**：当前只对 **8.3.0.1035852144** 的混淆类名和布局做了适配；Google 相册升级后可能需要重新分析并发布模块新版本。
 - **这是底图覆盖，不是完整的高德 Android SDK 替换**。原地图控件仍在底层负责相机、手势和 Google 相册数据回调。
+- 省流量优化停止的是 Google 底图瓦片加载；Google 相册用于照片、标记和账号的数据请求仍会照常联网，因此不能视为完全断网。
 - 照片标记点击仍由底层 Google 地图命中。GCJ-02 纠偏后，点击位置可能和视觉位置略有偏差；可以通过照片列表选择照片。
 - 高德瓦片最多使用 18 级；更高缩放会把 18 级瓦片放大，可能略糊。
 - 默认模式的注记来自高德 1x 透明路网图块（高德 2x 图块本身不带文字），在画布上放大，文字可读但不如原生 2x 文字锐利。
@@ -177,7 +181,7 @@ GitHub Actions 会自动执行 [`scripts/build-apk.sh`](scripts/build-apk.sh)，
 ```bash
 # 需要 JDK 17 + Android SDK（build-tools 提供 aapt2、d8、zipalign、apksigner）
 bash scripts/build-apk.sh
-# 输出：dist/photos-amap-lsposed-v1.0.4.apk
+# 输出：dist/photos-amap-lsposed-v1.0.5.apk
 ```
 
 构建只依赖 Android SDK 自带工具、JDK 和仓库内的 `libs/xposed-api-82.jar`，不使用 Gradle 联网下载插件。

@@ -65,6 +65,8 @@ final class MapRegistry {
         volatile int padL, padT, padR, padB;
         volatile boolean ownedByPublicMapView;
         volatile boolean markerLogged;
+        volatile boolean baseMapSuppressed;
+        volatile boolean internalNoneCall;
 
         MapState(Object map) {
             this.map = new WeakReference<>(map);
@@ -207,6 +209,28 @@ final class MapRegistry {
         if (mapView == null || state == null) return;
         state.ownedByPublicMapView = true;
         VIEW_TO_STATE.put(mapView, state);
+    }
+
+    /**
+     * Switch the underlying GoogleMap to MAP_TYPE_NONE (0) after our AMap canvas exists.
+     * This is Google's documented "no base map tiles" mode: camera, gestures and markers
+     * keep working, but the SDK no longer downloads Google basemap tiles for this view.
+     */
+    static boolean disableGoogleBase(MapState state) {
+        if (state == null || state.baseMapSuppressed || state.internalNoneCall) return false;
+        Object map = state.map.get();
+        if (map == null) return false;
+        state.internalNoneCall = true;
+        try {
+            XposedHelpers.callMethod(map, "e", 0);
+            state.baseMapSuppressed = true;
+            state.touch();
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        } finally {
+            state.internalNoneCall = false;
+        }
     }
 
     static MapState stateForMapView(Object mapView) {

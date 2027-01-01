@@ -56,7 +56,7 @@ public final class HookEntry implements IXposedHookLoadPackage {
         return h;
     }
 
-    private static void log(String message) {
+    static void log(String message) {
         XposedBridge.log(TAG + ": " + message);
         try {
             android.util.Log.i(TAG, message);
@@ -142,13 +142,24 @@ public final class HookEntry implements IXposedHookLoadPackage {
                     });
 
             XposedHelpers.findAndHookMethod(bxbk, "e", int.class, new XC_MethodHook() {
-                @Override protected void afterHookedMethod(MethodHookParam param) {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
                     try {
                         MapRegistry.MapState s = MapRegistry.stateFor(param.thisObject);
                         int type = (Integer) param.args[0];
+                        if (s.internalNoneCall) return;
                         if (s.mapType != type) log("map type -> " + type);
                         s.mapType = type;
                         s.touch();
+                        if (type != 0) {
+                            // Never let Google load its own basemap under our AMap canvas.
+                            // 0 == GoogleMap.MAP_TYPE_NONE: camera and markers keep working,
+                            // but the SDK displays no Google basemap tiles.
+                            param.args[0] = 0;
+                            if (!s.baseMapSuppressed) {
+                                s.baseMapSuppressed = true;
+                                log("Google basemap suppressed (MAP_TYPE_NONE), requested type=" + type);
+                            }
+                        }
                     } catch (Throwable ignored) {}
                 }
             });
